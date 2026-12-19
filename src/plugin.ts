@@ -14,6 +14,11 @@ declare const require: (name: string) => any;
 const fs = require("node:fs") as any;
 const path = require("node:path") as { join: (...parts: string[]) => string };
 const { URL } = require("node:url") as { URL: any };
+const crypto = require("node:crypto") as {
+  createHash: (algorithm: string) => {
+    update: (value: string) => { digest: (encoding: string) => string };
+  };
+};
 const webauthn = require(
   path.join(__dirname, "runtime", "webauthn-core.cjs"),
 ) as {
@@ -582,11 +587,12 @@ async function createNativeSession(
   config: SecurityConfig,
 ) {
   const now = nowISOString();
+  const sessionHash = "sha256:" + crypto.createHash("sha256").update(sessionToken).digest("hex");
   await dbExec(
     "INSERT INTO sessions (uuid, session, user_agent, ip, login_method, latest_online, latest_user_agent, latest_ip, expires, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [
       userUUID,
-      sessionToken,
+      sessionHash,
       stringValue(req.context.user_agent),
       stringValue(req.context.remote_ip),
       "Passkey",
